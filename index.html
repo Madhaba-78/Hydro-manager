@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hydroponics Controller</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: #fff; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        header { background: #007bff; color: white; padding: 20px; border-radius: 8px 8px 0 0; }
+        header h1 { margin: 0; }
+        .content { padding: 20px; }
+        .time-status { text-align: center; margin-bottom: 20px; }
+        #device-time { font-size: 1.8em; font-weight: bold; color: #333; }
+        .status-grid { display: flex; justify-content: space-between; gap: 15px; margin-bottom: 20px; }
+        .status-box { flex: 1; background: #eee; padding: 15px; border-radius: 8px; text-align: center; }
+        .status-box h3 { margin-top: 0; color: #555; }
+        .status-value { font-size: 1.4em; font-weight: bold; }
+        .alert { color: #D8000C; background: #FFD2D2; }
+        .ok { color: #4F8A10; background: #DFF2BF; }
+        .pump-on { color: #007bff; background: #D6EFFF; }
+        .pump-off { color: #333; background: #f0f0f0; }
+        .schedule-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #ddd; }
+        .schedule-item:last-child { border-bottom: none; }
+        .schedule-info { font-size: 1.1em; }
+        .schedule-actions button { background: #007bff; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; margin-left: 5px; }
+        .schedule-actions .edit { background: #ffc107; }
+        .schedule-actions .delete { background: #dc3545; }
+        form { background: #f9f9f9; padding: 20px; border-radius: 5px; margin-top: 20px; }
+        form h3 { margin-top: 0; }
+        form div { margin-bottom: 15px; }
+        form label { display: block; margin-bottom: 5px; font-weight: bold; }
+        form input[type="time"], form input[type="number"] { width: calc(100% - 20px); padding: 8px 10px; border: 1px solid #ccc; border-radius: 5px; }
+        form button { background: #28a745; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-size: 1em; }
+        form #cancel-edit { background: #6c757d; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Hydroponics Controller</h1>
+        </header>
+        <div class="content">
+            <div class="time-status">
+                <h3>Current Device Time</h3>
+                <div id="device-time">--:--:--</div>
+            </div>
+
+            <div class="status-grid">
+                <div class="status-box" id="pump-status-box">
+                    <h3>Pump Status</h3>
+                    <div class="status-value" id="pump-status">...</div>
+                </div>
+                <div class="status-box" id="water-level-box">
+                    <h3>Water Level</h3>
+                    <div class="status-value" id="water-level">...</div>
+                </div>
+            </div>
+
+            <h2>Schedules</h2>
+            <div id="schedule-list">
+                <p>Connecting to database...</p>
+            </div>
+
+            <form id="schedule-form">
+                <h3 id="form-title">Add New Schedule</h3>
+                <input type="hidden" id="edit-key" value=""> 
+                <div>
+                    <label for="start-time">Start Time (HH:MM):</label>
+                    <input type="time" id="start-time" required>
+                </div>
+                <div>
+                    <label for="duration-minutes">Duration (in minutes):</label>
+                    <input type="number" id="duration-minutes" min="1" required>
+                </div>
+                <button type="submit" id="submit-button">Add Schedule</button>
+                <button type="button" id="cancel-edit" style="display:none;">Cancel Edit</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <script>
+        // --- START: USER CONFIGURATION ---
+        //
+        // PASTE YOUR FIREBASE CONFIG OBJECT HERE
+        //
+        const firebaseConfig = {
+            apiKey: "AIzaSyA0EoESPyVGehQPQKTACzcJEpI-pvgmKb0",
+            authDomain: "hydro-manager.firebaseapp.com",
+            databaseURL: "https://hydro-manager-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "hydro-manager",
+            storageBucket: "hydro-manager.firebasestorage.app",
+            messagingSenderId: "431100477203",
+            appId: "1:431100477203:web:cdfe1e876189af251064e6"
+        };
+        // --- END: USER CONFIGURATION ---
+
+
+        // --- Firebase Initialization
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const statusRef = database.ref('status');
+        const schedulesRef = database.ref('schedules');
+
+        // --- DOM Elements
+        const form = document.getElementById('schedule-form');
+        const cancelButton = document.getElementById('cancel-edit');
+
+        // --- Event Listeners
+        document.addEventListener('DOMContentLoaded', () => {
+            listenForStatus();
+            listenForSchedules();
+            form.addEventListener('submit', handleFormSubmit);
+            cancelButton.addEventListener('click', clearForm);
+        });
+
+        // --- Realtime Listeners ---
+
+        // Listen for status updates from the NodeMCU
+        function listenForStatus() {
+            statusRef.on('value', (snapshot) => {
+                const status = snapshot.val();
+                if (!status) return;
+
+                // Update Time
+                document.getElementById('device-time').textContent = status.currentTime || '--:--:--';
+
+                // Update Pump Status
+                const pumpStatusEl = document.getElementById('pump-status');
+                const pumpBoxEl = document.getElementById('pump-status-box');
+                pumpStatusEl.textContent = status.isPumpOn ? 'ON' : 'OFF';
+                pumpBoxEl.className = status.isPumpOn ? 'status-box pump-on' : 'status-box pump-off';
+
+                // Update Water Level
+                const waterLevelEl = document.getElementById('water-level');
+                const waterBoxEl = document.getElementById('water-level-box');
+                waterLevelEl.textContent = status.isWaterLevelLow ? 'LOW' : 'OK';
+                waterBoxEl.className = status.isWaterLevelLow ? 'status-box alert' : 'status-box ok';
+            });
+        }
+
+        // Listen for schedule list changes
+        function listenForSchedules() {
+            schedulesRef.on('value', (snapshot) => {
+                const schedules = snapshot.val();
+                const list = document.getElementById('schedule-list');
+                list.innerHTML = ''; // Clear current list
+
+                if (!schedules) {
+                    list.innerHTML = '<p>No schedules added yet.</p>';
+                    return;
+                }
+
+                // Loop through all schedules in the database
+                Object.keys(schedules).forEach(key => {
+                    const schedule = schedules[key];
+
+                    const item = document.createElement('div');
+                    item.className = 'schedule-item';
+
+                    const hour = String(schedule.startHour).padStart(2, '0');
+                    const minute = String(schedule.startMinute).padStart(2, '0');
+                    
+                    // We add the Firebase key as a 'data-key' attribute
+                    item.innerHTML = `
+                        <div class="schedule-info">
+                            <strong>${hour}:${minute}</strong> for ${schedule.durationMinutes} minutes
+                        </div>
+                        <div class="schedule-actions">
+                            <button class="edit" data-key="${key}">Edit</button>
+                            <button class="delete" data-key="${key}">Remove</button>
+                        </div>
+                    `;
+                    list.appendChild(item);
+                });
+
+                // Add event listeners to the new buttons
+                addDynamicButtonListeners();
+            });
+        }
+        
+        // Helper to add listeners to dynamically created buttons
+        function addDynamicButtonListeners() {
+            document.querySelectorAll('.edit').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const key = e.target.dataset.key;
+                    editSchedule(key);
+                });
+            });
+            document.querySelectorAll('.delete').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const key = e.target.dataset.key;
+    
+                    if (confirm('Are you sure you want to remove this schedule?')) {
+                        deleteSchedule(key);
+                    }
+                });
+            });
+        }
+
+
+        // --- Form Handling ---
+
+        // Handle the "Add" or "Update" form submission
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            const editKey = document.getElementById('edit-key').value;
+            const time = document.getElementById('start-time').value;
+            const duration = document.getElementById('duration-minutes').value;
+
+            const [hour, minute] = time.split(':');
+
+            const scheduleData = {
+                startHour: parseInt(hour),
+                startMinute: parseInt(minute),
+                durationMinutes: parseInt(duration)
+            };
+
+            if (editKey) {
+                // Update existing schedule
+                database.ref('schedules/' + editKey).update(scheduleData)
+                    .then(clearForm)
+                    .catch(e => alert(e.message));
+            } else {
+                // Add new schedule (push generates a unique key)
+                database.ref('schedules').push(scheduleData)
+                    .then(clearForm)
+                    .catch(e => alert(e.message));
+            }
+        }
+
+        // Handle "Edit" button click
+        function editSchedule(key) {
+            // Get the data for just this schedule
+            database.ref('schedules/' + key).once('value', (snapshot) => {
+                const schedule = snapshot.val();
+                if (!schedule) return;
+
+                const hour = String(schedule.startHour).padStart(2, '0');
+                const minute = String(schedule.startMinute).padStart(2, '0');
+
+                document.getElementById('form-title').textContent = 'Edit Schedule';
+                document.getElementById('edit-key').value = key; // Set the key
+                document.getElementById('start-time').value = `${hour}:${minute}`;
+                document.getElementById('duration-minutes').value = schedule.durationMinutes;
+                document.getElementById('submit-button').textContent = 'Update Schedule';
+                document.getElementById('cancel-edit').style.display = 'inline-block';
+
+                document.getElementById('schedule-form').scrollIntoView();
+            });
+        }
+
+        // Handle "Remove" button click
+        function deleteSchedule(key) {
+            database.ref('schedules/' + key).remove()
+                .catch(e => alert(e.message));
+        }
+
+        // Clear the form and reset it to "Add" mode
+        function clearForm() {
+            document.getElementById('form-title').textContent = 'Add New Schedule';
+            document.getElementById('edit-key').value = ''; // Clear the key
+            document.getElementById('schedule-form').reset();
+            document.getElementById('submit-button').textContent = 'Add Schedule';
+            document.getElementById('cancel-edit').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
