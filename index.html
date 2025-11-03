@@ -19,17 +19,48 @@
         .ok { color: #4F8A10; background: #DFF2BF; }
         .pump-on { color: #007bff; background: #D6EFFF; }
         .pump-off { color: #333; background: #f0f0f0; }
-        .schedule-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #ddd; }
+
+        /* --- New Manual Control Styles --- */
+        .manual-controls { margin-top: 15px; display: flex; justify-content: center; gap: 5px; }
+        .control-btn {
+            background: #6c757d; color: white; border: none; padding: 8px 12px;
+            border-radius: 5px; cursor: pointer; font-size: 0.9em;
+        }
+        .control-btn.on { background: #28a745; }
+        .control-btn.off { background: #dc3545; }
+        .control-btn.active {
+            background: #007bff;
+            box-shadow: 0 0 5px 2px #007bff;
+            font-weight: bold;
+        }
+        /* --- End New Styles --- */
+
+        .schedule-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #ddd; border-left: 5px solid transparent; }
         .schedule-item:last-child { border-bottom: none; }
+        
+        /* --- New Active Schedule Style --- */
+        .schedule-active {
+            border-left: 5px solid #28a745;
+            background-color: #e6f7ec;
+        }
+
         .schedule-info { font-size: 1.1em; }
+        .schedule-type { display: block; font-size: 0.8em; color: #666; font-style: italic; }
         .schedule-actions button { background: #007bff; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; margin-left: 5px; }
         .schedule-actions .edit { background: #ffc107; }
         .schedule-actions .delete { background: #dc3545; }
+        
         form { background: #f9f9f9; padding: 20px; border-radius: 5px; margin-top: 20px; }
         form h3 { margin-top: 0; }
         form div { margin-bottom: 15px; }
         form label { display: block; margin-bottom: 5px; font-weight: bold; }
-        form input[type="time"], form input[type="number"] { width: calc(100% - 20px); padding: 8px 10px; border: 1px solid #ccc; border-radius: 5px; }
+        form input[type="time"], form input[type="number"], form select { 
+            width: calc(100% - 20px); 
+            padding: 8px 10px; 
+            border: 1px solid #ccc; 
+            border-radius: 5px; 
+            box-sizing: border-box;
+        }
         form button { background: #28a745; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; font-size: 1em; }
         form #cancel-edit { background: #6c757d; }
     </style>
@@ -41,7 +72,7 @@
         </header>
         <div class="content">
             <div class="time-status">
-                <h3>Current Device Time</h3>
+                <h3>Current Device Time (IST)</h3>
                 <div id="device-time">--:--:--</div>
             </div>
 
@@ -49,6 +80,12 @@
                 <div class="status-box" id="pump-status-box">
                     <h3>Pump Status</h3>
                     <div class="status-value" id="pump-status">...</div>
+                    <!-- --- New Manual Control HTML --- -->
+                    <div class="manual-controls">
+                        <button class="control-btn active" id="btn-auto">Auto</button>
+                        <button class="control-btn on" id="btn-man-on">Manual ON</button>
+                        <button class="control-btn off" id="btn-man-off">Manual OFF</button>
+                    </div>
                 </div>
                 <div class="status-box" id="water-level-box">
                     <h3>Water Level</h3>
@@ -64,13 +101,30 @@
             <form id="schedule-form">
                 <h3 id="form-title">Add New Schedule</h3>
                 <input type="hidden" id="edit-key" value=""> 
+                
                 <div>
+                    <label for="schedule-type">Schedule Type:</label>
+                    <select id="schedule-type">
+                        <option value="simple">Simple (Daily)</option>
+                        <option value="cycle">Cycle (Timed)</option>
+                        <option value="24/7">24/7 (Permanent Cycle)</option>
+                    </select>
+                </div>
+                <div id="start-time-group">
                     <label for="start-time">Start Time (HH:MM):</label>
                     <input type="time" id="start-time" required>
                 </div>
+                <div id="end-time-group" style="display:none;">
+                    <label for="end-time">End Time (HH:MM):</label>
+                    <input type="time" id="end-time">
+                </div>
                 <div>
-                    <label for="duration-minutes">Duration (in minutes):</label>
-                    <input type="number" id="duration-minutes" min="1" required>
+                    <label for="duration-on">ON Duration (in minutes):</label>
+                    <input type="number" id="duration-on" min="1" required>
+                </div>
+                <div id="duration-off-group" style="display:none;">
+                    <label for="duration-off">OFF Duration (in minutes):</label>
+                    <input type="number" id="duration-off" min="1">
                 </div>
                 <button type="submit" id="submit-button">Add Schedule</button>
                 <button type="button" id="cancel-edit" style="display:none;">Cancel Edit</button>
@@ -83,9 +137,6 @@
 
     <script>
         // --- START: USER CONFIGURATION ---
-        //
-        // PASTE YOUR FIREBASE CONFIG OBJECT HERE
-        //
         const firebaseConfig = {
             apiKey: "AIzaSyA0EoESPyVGehQPQKTACzcJEpI-pvgmKb0",
             authDomain: "hydro-manager.firebaseapp.com",
@@ -107,6 +158,15 @@
         // --- DOM Elements
         const form = document.getElementById('schedule-form');
         const cancelButton = document.getElementById('cancel-edit');
+        const scheduleTypeSelect = document.getElementById('schedule-type');
+        
+        // --- NEW Manual Control Buttons ---
+        const btnAuto = document.getElementById('btn-auto');
+        const btnManOn = document.getElementById('btn-man-on');
+        const btnManOff = document.getElementById('btn-man-off');
+
+        // --- Global cache for schedules ---
+        let allSchedules = {};
 
         // --- Event Listeners
         document.addEventListener('DOMContentLoaded', () => {
@@ -114,60 +174,136 @@
             listenForSchedules();
             form.addEventListener('submit', handleFormSubmit);
             cancelButton.addEventListener('click', clearForm);
+            scheduleTypeSelect.addEventListener('change', toggleFormFields);
+            
+            // --- NEW Manual Control Listeners ---
+            btnAuto.addEventListener('click', () => setControlMode('auto'));
+            btnManOn.addEventListener('click', () => setControlMode('manual_on'));
+            btnManOff.addEventListener('click', () => setControlMode('manual_off'));
+
+            toggleFormFields();
+            
+            // --- NEW: Start clock to highlight active schedule ---
+            setInterval(highlightActiveSchedule, 1000); // Check every second
         });
+
+        // --- NEW: Set Control Mode ---
+        function setControlMode(mode) {
+            database.ref('status/controlMode').set(mode);
+            // The listener will handle updating the button UI
+        }
+
+        // --- Function to show/hide fields based on type ---
+        function toggleFormFields() {
+            const type = scheduleTypeSelect.value;
+            const startTimeGroup = document.getElementById('start-time-group');
+            const endTimeGroup = document.getElementById('end-time-group');
+            const durationOffGroup = document.getElementById('duration-off-group');
+
+            startTimeGroup.style.display = 'none';
+            endTimeGroup.style.display = 'none';
+            durationOffGroup.style.display = 'none';
+
+            if (type === 'simple') {
+                startTimeGroup.style.display = 'block';
+            } else if (type === 'cycle') {
+                startTimeGroup.style.display = 'block';
+                endTimeGroup.style.display = 'block';
+                durationOffGroup.style.display = 'block';
+            } else if (type === '24/7') {
+                durationOffGroup.style.display = 'block';
+            }
+        }
+
 
         // --- Realtime Listeners ---
 
-        // Listen for status updates from the NodeMCU
         function listenForStatus() {
             statusRef.on('value', (snapshot) => {
                 const status = snapshot.val();
                 if (!status) return;
-
-                // Update Time
+                
                 document.getElementById('device-time').textContent = status.currentTime || '--:--:--';
-
-                // Update Pump Status
+                
                 const pumpStatusEl = document.getElementById('pump-status');
                 const pumpBoxEl = document.getElementById('pump-status-box');
                 pumpStatusEl.textContent = status.isPumpOn ? 'ON' : 'OFF';
                 pumpBoxEl.className = status.isPumpOn ? 'status-box pump-on' : 'status-box pump-off';
-
-                // Update Water Level
+                
                 const waterLevelEl = document.getElementById('water-level');
                 const waterBoxEl = document.getElementById('water-level-box');
                 waterLevelEl.textContent = status.isWaterLevelLow ? 'LOW' : 'OK';
                 waterBoxEl.className = status.isWaterLevelLow ? 'status-box alert' : 'status-box ok';
+
+                // --- NEW: Update Manual Control Button UI ---
+                const mode = status.controlMode || 'auto';
+                btnAuto.classList.toggle('active', mode === 'auto');
+                btnManOn.classList.toggle('active', mode === 'manual_on');
+                btnManOff.classList.toggle('active', mode === 'manual_off');
             });
         }
 
-        // Listen for schedule list changes
+        // --- Listen for schedule list changes ---
         function listenForSchedules() {
             schedulesRef.on('value', (snapshot) => {
-                const schedules = snapshot.val();
+                allSchedules = snapshot.val() || {}; // Update global cache
                 const list = document.getElementById('schedule-list');
-                list.innerHTML = ''; // Clear current list
+                list.innerHTML = ''; 
 
-                if (!schedules) {
+                if (Object.keys(allSchedules).length === 0) {
                     list.innerHTML = '<p>No schedules added yet.</p>';
                     return;
                 }
 
-                // Loop through all schedules in the database
-                Object.keys(schedules).forEach(key => {
-                    const schedule = schedules[key];
-
+                Object.keys(allSchedules).forEach(key => {
+                    const schedule = allSchedules[key];
                     const item = document.createElement('div');
                     item.className = 'schedule-item';
-
-                    const hour = String(schedule.startHour).padStart(2, '0');
-                    const minute = String(schedule.startMinute).padStart(2, '0');
+                    item.id = `schedule-${key}`; // Give each item a unique ID
                     
-                    // We add the Firebase key as a 'data-key' attribute
+                    let infoHtml = '';
+                    if (schedule.type === '24/7') {
+                        infoHtml = `...`; // Truncated for brevity
+                    } else if (schedule.type === 'cycle') {
+                        infoHtml = `...`; // Truncated for brevity
+                    } else { // 'simple'
+                        infoHtml = `...`; // Truncated for brevity
+                    }
+
+                    // --- Re-build innerHTML (full version) ---
+                    if (schedule.type === '24/7') {
+                        infoHtml = `
+                            <div class="schedule-info">
+                                <strong>24/7 Cycle</strong>
+                                <span class="schedule-type">${schedule.durationOn} min ON, ${schedule.durationOff} min OFF</span>
+                            </div>
+                        `;
+                    } else if (schedule.type === 'cycle') {
+                        const startHour = String(schedule.startHour).padStart(2, '0');
+                        const startMinute = String(schedule.startMinute).padStart(2, '0');
+                        const endHour = String(schedule.endHour).padStart(2, '0');
+                        const endMinute = String(schedule.endMinute).padStart(2, '0');
+                        infoHtml = `
+                            <div class="schedule-info">
+                                <strong>${startHour}:${startMinute} to ${endHour}:${endMinute}</strong>
+                                <span class="schedule-type">Cycle: ${schedule.durationOn} min ON, ${schedule.durationOff} min OFF</span>
+                            </div>
+                        `;
+                    } else { // 'simple'
+                        const startHour = String(schedule.startHour).padStart(2, '0');
+                        const startMinute = String(schedule.startMinute).padStart(2, '0');
+                        infoHtml = `
+                            <div class="schedule-info">
+                                <strong>${startHour}:${startMinute}</strong>
+                                <span class="schedule-type">Simple: ${schedule.durationOn} min ON</span>
+                            </div>
+                        `;
+                    }
+                    // --- End re-build ---
+
+
                     item.innerHTML = `
-                        <div class="schedule-info">
-                            <strong>${hour}:${minute}</strong> for ${schedule.durationMinutes} minutes
-                        </div>
+                        ${infoHtml}
                         <div class="schedule-actions">
                             <button class="edit" data-key="${key}">Edit</button>
                             <button class="delete" data-key="${key}">Remove</button>
@@ -175,13 +311,73 @@
                     `;
                     list.appendChild(item);
                 });
-
-                // Add event listeners to the new buttons
                 addDynamicButtonListeners();
+                highlightActiveSchedule(); // Run once on new data
             });
         }
         
-        // Helper to add listeners to dynamically created buttons
+        // --- NEW: Function to check time and highlight schedule ---
+        function highlightActiveSchedule() {
+            const timeEl = document.getElementById('device-time');
+            if (!timeEl.textContent || timeEl.textContent === '--:--:--') return;
+
+            // Clear all current highlights
+            document.querySelectorAll('.schedule-active').forEach(el => {
+                el.classList.remove('schedule-active');
+            });
+
+            // Get current time in minutes
+            const [h, m, s] = timeEl.textContent.split(':').map(Number);
+            const currentMinuteOfDay = h * 60 + m;
+
+            let activeKey = null;
+
+            for (const key in allSchedules) {
+                const schedule = allSchedules[key];
+                let isActive = false;
+
+                if (schedule.type === 'simple') {
+                    const startMin = schedule.startHour * 60 + schedule.startMinute;
+                    const endMin = startMin + schedule.durationOn;
+                    if (currentMinuteOfDay >= startMin && currentMinuteOfDay < endMin) {
+                        isActive = true;
+                    }
+                } else if (schedule.type === 'cycle') {
+                    const startMin = schedule.startHour * 60 + schedule.startMinute;
+                    const endMin = schedule.endHour * 60 + schedule.endMinute;
+                    if (currentMinuteOfDay >= startMin && currentMinuteOfDay < endMin) {
+                        const cycleLength = schedule.durationOn + schedule.durationOff;
+                        if (cycleLength > 0) {
+                            const minutesIntoWindow = currentMinuteOfDay - startMin;
+                            const minuteWithinSubCycle = minutesIntoWindow % cycleLength;
+                            if (minuteWithinSubCycle < schedule.durationOn) {
+                                isActive = true;
+                            }
+                        }
+                    }
+                } else if (schedule.type === '24/7') {
+                    const cycleLength = schedule.durationOn + schedule.durationOff;
+                    if (cycleLength > 0) {
+                        const minuteWithinSubCycle = currentMinuteOfDay % cycleLength;
+                        if (minuteWithinSubCycle < schedule.durationOn) {
+                            isActive = true;
+                        }
+                    }
+                }
+
+                if (isActive) {
+                    activeKey = key;
+                    break; // Stop, only one can be active
+                }
+            }
+
+            // Apply highlight
+            if (activeKey) {
+                document.getElementById(`schedule-${key}`)?.classList.add('schedule-active');
+            }
+        }
+
+        
         function addDynamicButtonListeners() {
             document.querySelectorAll('.edit').forEach(button => {
                 button.addEventListener('click', (e) => {
@@ -192,7 +388,6 @@
             document.querySelectorAll('.delete').forEach(button => {
                 button.addEventListener('click', (e) => {
                     const key = e.target.dataset.key;
-    
                     if (confirm('Are you sure you want to remove this schedule?')) {
                         deleteSchedule(key);
                     }
@@ -201,71 +396,95 @@
         }
 
 
-        // --- Form Handling ---
-
-        // Handle the "Add" or "Update" form submission
+        // --- Form Handling for all three types ---
         function handleFormSubmit(event) {
             event.preventDefault();
+            const type = document.getElementById('schedule-type').value;
             const editKey = document.getElementById('edit-key').value;
-            const time = document.getElementById('start-time').value;
-            const duration = document.getElementById('duration-minutes').value;
-
-            const [hour, minute] = time.split(':');
-
-            const scheduleData = {
-                startHour: parseInt(hour),
-                startMinute: parseInt(minute),
-                durationMinutes: parseInt(duration)
-            };
-
+            const durationOn = document.getElementById('duration-on').value;
+            let scheduleData = { type: type };
+            if (type === 'simple') {
+                const startTime = document.getElementById('start-time').value;
+                if (!startTime) { alert('Please set a Start Time.'); return; }
+                const [startHour, startMinute] = startTime.split(':');
+                scheduleData.startHour = parseInt(startHour);
+                scheduleData.startMinute = parseInt(startMinute);
+                scheduleData.durationOn = parseInt(durationOn);
+            } else if (type === 'cycle') {
+                const startTime = document.getElementById('start-time').value;
+                const endTime = document.getElementById('end-time').value;
+                const durationOff = document.getElementById('duration-off').value;
+                if (!startTime || !endTime || !durationOff) {
+                    alert('Please fill in all fields for a cycle.'); return;
+                }
+                const [startHour, startMinute] = startTime.split(':');
+                const [endHour, endMinute] = endTime.split(':');
+                scheduleData.startHour = parseInt(startHour);
+                scheduleData.startMinute = parseInt(startMinute);
+                scheduleData.endHour = parseInt(endHour);
+                scheduleData.endMinute = parseInt(endMinute);
+                scheduleData.durationOn = parseInt(durationOn);
+                scheduleData.durationOff = parseInt(durationOff);
+            } else if (type === '24/7') {
+                const durationOff = document.getElementById('duration-off').value;
+                if (!durationOff) { alert('Please set an OFF Duration.'); return; }
+                scheduleData.durationOn = parseInt(durationOn);
+                scheduleData.durationOff = parseInt(durationOff);
+            }
             if (editKey) {
-                // Update existing schedule
                 database.ref('schedules/' + editKey).update(scheduleData)
-                    .then(clearForm)
-                    .catch(e => alert(e.message));
+                    .then(clearForm).catch(e => alert(e.message));
             } else {
-                // Add new schedule (push generates a unique key)
                 database.ref('schedules').push(scheduleData)
-                    .then(clearForm)
-                    .catch(e => alert(e.message));
+                    .then(clearForm).catch(e => alert(e.message));
             }
         }
 
-        // Handle "Edit" button click
+        // --- Edit function to populate all fields ---
         function editSchedule(key) {
-            // Get the data for just this schedule
             database.ref('schedules/' + key).once('value', (snapshot) => {
                 const schedule = snapshot.val();
                 if (!schedule) return;
-
-                const hour = String(schedule.startHour).padStart(2, '0');
-                const minute = String(schedule.startMinute).padStart(2, '0');
-
                 document.getElementById('form-title').textContent = 'Edit Schedule';
-                document.getElementById('edit-key').value = key; // Set the key
-                document.getElementById('start-time').value = `${hour}:${minute}`;
-                document.getElementById('duration-minutes').value = schedule.durationMinutes;
+                document.getElementById('edit-key').value = key;
+                document.getElementById('schedule-type').value = schedule.type;
+                document.getElementById('duration-on').value = schedule.durationOn;
+                if (schedule.type === 'simple') {
+                    const hour = String(schedule.startHour).padStart(2, '0');
+                    const minute = String(schedule.startMinute).padStart(2, '0');
+                    document.getElementById('start-time').value = `${hour}:${minute}`;
+                } else if (schedule.type === 'cycle') {
+                    const startHour = String(schedule.startHour).padStart(2, '0');
+                    const startMinute = String(schedule.startMinute).padStart(2, '0');
+                    document.getElementById('start-time').value = `${startHour}:${startMinute}`;
+                    const endHour = String(schedule.endHour).padStart(2, '0');
+                    const endMinute = String(schedule.endMinute).padStart(2, '0');
+                    document.getElementById('end-time').value = `${endHour}:${endMinute}`;
+                    document.getElementById('duration-off').value = schedule.durationOff;
+                } else if (schedule.type === '24/7') {
+                    document.getElementById('duration-off').value = schedule.durationOff;
+                }
+                toggleFormFields(); 
                 document.getElementById('submit-button').textContent = 'Update Schedule';
                 document.getElementById('cancel-edit').style.display = 'inline-block';
-
                 document.getElementById('schedule-form').scrollIntoView();
             });
         }
 
-        // Handle "Remove" button click
         function deleteSchedule(key) {
-            database.ref('schedules/' + key).remove()
-                .catch(e => alert(e.message));
+            database.ref('schedules/' + key).remove().catch(e => alert(e.message));
         }
 
-        // Clear the form and reset it to "Add" mode
         function clearForm() {
             document.getElementById('form-title').textContent = 'Add New Schedule';
-            document.getElementById('edit-key').value = ''; // Clear the key
+            document.getElementById('edit-key').value = '';
             document.getElementById('schedule-form').reset();
             document.getElementById('submit-button').textContent = 'Add Schedule';
             document.getElementById('cancel-edit').style.display = 'none';
+            scheduleTypeSelect.value = 'simple';
+            toggleFormFields();
         }
     </script>
 </body>
 </html>
+
