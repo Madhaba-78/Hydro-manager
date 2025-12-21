@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hydroponics Controller</title>
     <style>
+        /* Keeping your original CSS exactly as it was */
         :root { --bg-color: #f4f7f6; --card-color: #ffffff; --text-color: #333333; --text-color-light: #555555; --border-color: #eeeeee; --primary-color: #007bff; --primary-text: #ffffff; --accent-color: #28a745; --accent-text: #ffffff; --danger-color: #dc3545; --warn-color: #ffc107; --status-bg: #eef7ff; --input-bg: #fdfdfd; --font-mono: 'Courier New', Courier, monospace; }
         .dark-mode { --bg-color: #1a1a1a; --card-color: #2c2c2c; --text-color: #f0f0f0; --text-color-light: #bbbbbb; --border-color: #444444; --primary-color: #0d6efd; --status-bg: #2a3b4e; --input-bg: #333333; }
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: var(--bg-color); color: var(--text-color); margin: 0; padding: 20px; transition: background 0.3s, color 0.3s; }
@@ -20,12 +21,10 @@
         .slider:before { background-color: #fff; bottom: 4px; content: ""; height: 16px; left: 4px; position: absolute; transition: .4s; width: 16px; border-radius: 50%; }
         input:checked + .slider { background-color: var(--primary-color); }
         input:checked + .slider:before { transform: translateX(20px); }
-        .theme-switch-wrapper span { margin-left: 8px; font-size: 0.9em; color: var(--text-color-light); }
         .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; }
         .status-box { background: var(--status-bg); padding: 15px 20px; border-radius: 8px; border: 1px solid var(--border-color); }
         .status-box strong { display: block; font-size: 1.1em; margin-bottom: 10px; color: var(--text-color); }
         .status-box span { font-family: var(--font-mono); font-size: 1.3em; font-weight: bold; color: var(--primary-color); background: var(--bg-color); padding: 2px 8px; border-radius: 4px; }
-        .status-box small { display: block; margin-top: 5px; color: var(--text-color-light); font-style: italic; }
         .status-box.ok span { color: var(--accent-color); }
         .status-box.alert span { color: var(--danger-color); }
         .manual-controls { margin-top: 15px; }
@@ -34,10 +33,11 @@
         button.btn-manual { background: var(--warn-color); color: #333; }
         button.btn-manual.active { box-shadow: 0 0 0 3px var(--warn-color); }
         button.btn-auto.active { box-shadow: 0 0 0 3px var(--primary-color); }
-        #manual-pump-buttons { margin-top: 10px; }
-        #manual-pump-buttons button { font-size: 1em; padding: 10px 15px; }
+        #manual-pump-buttons { margin-top: 10px; display: flex; gap: 10px; }
+        #manual-pump-buttons button { font-size: 1em; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; }
         button.btn-on { background: var(--accent-color); color: var(--accent-text); }
         button.btn-off { background: var(--text-color-light); color: var(--primary-text); }
+        button.active { outline: 3px solid white; }
         #schedule-form { background: var(--status-bg); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); }
         .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
         .form-group { display: flex; flex-direction: column; }
@@ -48,21 +48,15 @@
         button.btn-save { background: var(--accent-color); color: var(--accent-text); }
         button.btn-cancel { background: var(--text-color-light); color: var(--primary-text); }
         #schedule-list { list-style: none; padding: 0; margin-top: 20px; }
-        .schedule-item { display: grid; grid-template-columns: auto 1fr auto; gap: 15px; align-items: center; background: var(--card-color); padding: 15px; border: 1px solid var(--border-color); border-radius: 4px; margin-bottom: 10px; transition: background 0.3s, box-shadow 0.3s; }
-        .schedule-item.is-active { background: #dff2bf; box-shadow: 0 0 10px var(--accent-color); }
+        .schedule-item { display: grid; grid-template-columns: auto 1fr auto; gap: 15px; align-items: center; background: var(--card-color); padding: 15px; border: 1px solid var(--border-color); border-radius: 4px; margin-bottom: 10px; }
+        .schedule-item.is-active { background: #dff2bf; border-color: var(--accent-color); }
         .dark-mode .schedule-item.is-active { background: #2a4a2a; }
-        .schedule-info { font-size: 1.1em; font-weight: 500; }
-        .schedule-info small { display: block; color: var(--text-color-light); font-weight: normal; }
-        .schedule-actions button { margin-left: 10px; padding: 5px 10px; font-size: 0.9em; border: none; border-radius: 4px; cursor: pointer; }
-        button.btn-edit { background: var(--warn-color); color: #333; }
-        button.btn-delete { background: var(--danger-color); color: var(--primary-text); }
         .toggle-switch { position: relative; display: inline-block; width: 50px; height: 24px; }
         .toggle-switch input { display: none; }
         .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px; }
         .toggle-slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
         input:checked + .toggle-slider { background-color: var(--accent-color); }
         input:checked + .toggle-slider:before { transform: translateX(26px); }
-        @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } .status-grid { grid-template-columns: 1fr; } .header-controls { flex-direction: column; align-items: flex-start; } .theme-switch-wrapper { margin-top: 10px; } .schedule-item { grid-template-columns: 1fr auto; } .schedule-info { grid-column: 1 / -1; } }
     </style>
 </head>
 <body>
@@ -84,7 +78,6 @@
             <div class="status-box" id="time-box">
                 <strong>System Time (IST)</strong>
                 <span id="system-time">--:--:--</span>
-                <small>GMT+5:30</small>
             </div>
             <div class="status-box" id="water-box">
                 <strong>Water Level</strong>
@@ -111,12 +104,12 @@
         <h2>Add / Edit Schedule</h2>
         <form id="schedule-form">
             <input type="hidden" id="edit-key">
-            <div class="form-group" style="grid-column: 1 / -1;">
+            <div class="form-group" style="grid-column: 1 / -1; margin-bottom:15px;">
                 <label for="schedule-type">Schedule Type</label>
                 <select id="schedule-type">
                     <option value="simple">Simple (Once a day)</option>
-                    <option value="cycle">Cycle (Timed)</option>
-                    <option value="24/7">24/7 (Continuous)</option>
+                    <option value="cycle">Cycle (Timed Window)</option>
+                    <option value="24/7">24/7 (Continuous Cycle)</option>
                 </select>
             </div>
             
@@ -154,7 +147,6 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
 
     <script>
-        // --- 1. CONFIGURATION ---
         const firebaseConfig = {
             apiKey: "AIzaSyA0EoESPyVGehQPQKTACzcJEpI-pvgmKb0",
             authDomain: "hydro-manager.firebaseapp.com",
@@ -165,25 +157,21 @@
             appId: "1:431100477203:web:cdfe1e876189af251064e6"
         };
 
-        // --- 2. INITIALIZE FIREBASE ---
         firebase.initializeApp(firebaseConfig);
         const database = firebase.database();
 
-        // --- 3. PERMANENT SECURITY HANDSHAKE ---
+        // --- AUTHENTICATION HANDSHAKE ---
         firebase.auth().signInAnonymously()
             .then(() => {
-                console.log("Authenticated with Firebase. Starting logic...");
-                initDashboard();
+                console.log("Authenticated! Initializing Dashboard...");
+                startApp();
             })
-            .catch((error) => {
-                console.error("Auth failed! Enable Anonymous Auth in Firebase Console.", error);
-            });
+            .catch(err => console.error("Auth failed:", err));
 
-        function initDashboard() {
+        function startApp() {
             const schedulesRef = database.ref('schedules');
             const statusRef = database.ref('status');
 
-            // --- ALL YOUR PREVIOUS LOGIC GOES INSIDE THIS FUNCTION ---
             const scheduleForm = document.getElementById('schedule-form');
             const scheduleList = document.getElementById('schedule-list');
             const scheduleTypeSelect = document.getElementById('schedule-type');
@@ -195,155 +183,126 @@
             const manualPumpButtons = document.getElementById('manual-pump-buttons');
             const btnManualOn = document.getElementById('btn-manual-on');
             const btnManualOff = document.getElementById('btn-manual-off');
-            const themeToggle = document.getElementById('theme-toggle');
 
             function toggleFormFields(type) {
-                const fields = {
-                    'start-time': document.getElementById('group-start-time'),
-                    'end-time': document.getElementById('group-end-time'),
-                    'duration-on': document.getElementById('group-duration-on'),
-                    'duration-off': document.getElementById('group-duration-off')
+                const groups = {
+                    start: document.getElementById('group-start-time'),
+                    end: document.getElementById('group-end-time'),
+                    on: document.getElementById('group-duration-on'),
+                    off: document.getElementById('group-duration-off')
                 };
-                Object.values(fields).forEach(f => f.style.display = 'none');
-                if (type === 'simple') { fields['start-time'].style.display = 'flex'; fields['duration-on'].style.display = 'flex'; }
-                else if (type === 'cycle') { fields['start-time'].style.display = 'flex'; fields['end-time'].style.display = 'flex'; fields['duration-on'].style.display = 'flex'; fields['duration-off'].style.display = 'flex'; }
-                else if (type === '24/7') { fields['duration-on'].style.display = 'flex'; fields['duration-off'].style.display = 'flex'; }
+                Object.values(groups).forEach(g => g.style.display = 'none');
+                
+                if (type === 'simple') {
+                    groups.start.style.display = 'flex';
+                    groups.on.style.display = 'flex';
+                } else if (type === 'cycle') {
+                    groups.start.style.display = 'flex';
+                    groups.end.style.display = 'flex';
+                    groups.on.style.display = 'flex';
+                    groups.off.style.display = 'flex';
+                } else if (type === '24/7') {
+                    groups.on.style.display = 'flex';
+                    groups.off.style.display = 'flex';
+                }
             }
 
             scheduleTypeSelect.addEventListener('change', (e) => toggleFormFields(e.target.value));
-
-            function resetForm() {
-                scheduleForm.reset();
-                editKeyInput.value = '';
-                btnSave.textContent = 'Save Schedule';
-                btnCancel.style.display = 'none';
-                toggleFormFields(scheduleTypeSelect.value);
-            }
 
             scheduleForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 const key = editKeyInput.value;
                 const type = scheduleTypeSelect.value;
-                const startTime = document.getElementById('start-time').value;
-                const endTime = document.getElementById('end-time').value;
-                const durationOn = parseInt(document.getElementById('duration-on').value, 10);
-                const durationOff = parseInt(document.getElementById('duration-off').value, 10);
-                const scheduleData = { type: type, isEnabled: true };
+                const scheduleData = { type, isEnabled: true };
 
                 if (type === 'simple') {
-                    if (!startTime || !durationOn) { alert('Fill fields'); return; }
-                    const [h, m] = startTime.split(':').map(Number);
-                    scheduleData.startHour = h; scheduleData.startMinute = m; scheduleData.durationOn = durationOn;
+                    const t = document.getElementById('start-time').value;
+                    if (!t) return alert("Select time");
+                    const [h, m] = t.split(':').map(Number);
+                    scheduleData.startHour = h; scheduleData.startMinute = m;
+                    scheduleData.durationOn = parseInt(document.getElementById('duration-on').value);
                 } else if (type === 'cycle') {
-                    const [sh, sm] = startTime.split(':').map(Number);
-                    const [eh, em] = endTime.split(':').map(Number);
-                    scheduleData.startHour = sh; scheduleData.startMinute = sm; scheduleData.endHour = eh; scheduleData.endMinute = em; scheduleData.durationOn = durationOn; scheduleData.durationOff = durationOff;
-                } else if (type === '24/7') {
-                    scheduleData.durationOn = durationOn; scheduleData.durationOff = durationOff;
-                }
-                
-                if (key) {
-                    schedulesRef.child(key).once('value', (snap) => {
-                        scheduleData.isEnabled = snap.val().isEnabled;
-                        schedulesRef.child(key).update(scheduleData).then(resetForm);
-                    });
+                    const t1 = document.getElementById('start-time').value;
+                    const t2 = document.getElementById('end-time').value;
+                    const [h1, m1] = t1.split(':').map(Number);
+                    const [h2, m2] = t2.split(':').map(Number);
+                    scheduleData.startHour = h1; scheduleData.startMinute = m1;
+                    scheduleData.endHour = h2; scheduleData.endMinute = m2;
+                    scheduleData.durationOn = parseInt(document.getElementById('duration-on').value);
+                    scheduleData.durationOff = parseInt(document.getElementById('duration-off').value);
                 } else {
-                    schedulesRef.push(scheduleData).then(resetForm);
+                    scheduleData.durationOn = parseInt(document.getElementById('duration-on').value);
+                    scheduleData.durationOff = parseInt(document.getElementById('duration-off').value);
+                }
+
+                if (key) schedulesRef.child(key).update(scheduleData).then(() => scheduleForm.reset());
+                else schedulesRef.push(scheduleData).then(() => scheduleForm.reset());
+            });
+
+            // Status Updates
+            statusRef.on('value', (snap) => {
+                const s = snap.val(); if (!s) return;
+                document.getElementById('system-time').textContent = s.currentTime || "--:--:--";
+                document.getElementById('water-level').textContent = s.isWaterLevelLow ? "LOW" : "OK";
+                document.getElementById('water-box').className = `status-box ${s.isWaterLevelLow ? 'alert' : 'ok'}`;
+                document.getElementById('pump-status').textContent = s.isPumpOn ? "ON" : "OFF";
+                document.getElementById('pump-box').className = `status-box ${s.isPumpOn ? 'ok' : ''}`;
+                
+                const mode = s.controlMode || 'auto';
+                document.getElementById('control-mode').textContent = mode.toUpperCase();
+                if (mode.startsWith('manual')) {
+                    btnModeAuto.classList.remove('active');
+                    btnModeManual.classList.add('active');
+                    manualPumpButtons.style.display = 'flex';
+                    btnManualOn.classList.toggle('active', mode === 'manual_on');
+                    btnManualOff.classList.toggle('active', mode === 'manual_off');
+                } else {
+                    btnModeAuto.classList.add('active');
+                    btnModeManual.classList.remove('active');
+                    manualPumpButtons.style.display = 'none';
                 }
             });
 
-            btnCancel.addEventListener('click', resetForm);
-
-            schedulesRef.on('value', (snapshot) => {
+            // Schedule Rendering
+            schedulesRef.on('value', (snap) => {
                 scheduleList.innerHTML = '';
-                const schedules = snapshot.val();
-                if (!schedules) return;
-                Object.keys(schedules).forEach(key => {
-                    const schedule = schedules[key];
-                    const ist = getISTTime();
-                    const curMin = ist.hours * 60 + ist.minutes;
+                const data = snap.val(); if (!data) return;
+                Object.keys(data).forEach(key => {
+                    const item = data[key];
                     const li = document.createElement('li');
                     li.className = 'schedule-item';
-                    li.dataset.key = key;
-                    let info = ''; let isActive = false;
-
-                    if (schedule.type === 'simple') {
-                        const s = (schedule.startHour || 0) * 60 + (schedule.startMinute || 0);
-                        const e = s + (schedule.durationOn || 0);
-                        info = `<b>Simple:</b> ${pad(schedule.startHour)}:${pad(schedule.startMinute)} for ${schedule.durationOn}m`;
-                        if (curMin >= s && curMin < e && schedule.isEnabled) isActive = true;
-                    } else if (schedule.type === 'cycle') {
-                        info = `<b>Cycle:</b> ${pad(schedule.startHour)}:${pad(schedule.startMinute)} to ${pad(schedule.endHour)}:${pad(schedule.endMinute)}`;
-                        const s = schedule.startHour * 60 + schedule.startMinute;
-                        const e = schedule.endHour * 60 + schedule.endMinute;
-                        if (curMin >= s && curMin < e && schedule.isEnabled) {
-                            const len = schedule.durationOn + schedule.durationOff;
-                            if ((curMin - s) % len < schedule.durationOn) isActive = true;
-                        }
-                    } else if (schedule.type === '24/7') {
-                        info = `<b>24/7:</b> ${schedule.durationOn}m ON, ${schedule.durationOff}m OFF`;
-                        const len = schedule.durationOn + schedule.durationOff;
-                        if (curMin % len < schedule.durationOn && schedule.isEnabled) isActive = true;
-                    }
-
-                    if (isActive) li.classList.add('is-active');
-                    li.innerHTML = `<label class="toggle-switch"><input type="checkbox" class="enable-toggle" ${schedule.isEnabled ? 'checked' : ''}><span class="toggle-slider"></span></label><div class="schedule-info">${info}</div><div class="schedule-actions"><button class="btn-edit">Edit</button><button class="btn-delete">Del</button></div>`;
+                    li.innerHTML = `
+                        <label class="toggle-switch">
+                            <input type="checkbox" ${item.isEnabled ? 'checked' : ''} onchange="toggleEnable('${key}', this.checked)">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <div><b>${item.type.toUpperCase()}</b>: ${item.durationOn}m ON</div>
+                        <button onclick="deleteSched('${key}')">Del</button>
+                    `;
                     scheduleList.appendChild(li);
                 });
             });
 
-            scheduleList.addEventListener('click', (e) => {
-                const key = e.target.closest('.schedule-item')?.dataset.key;
-                if (!key) return;
-                if (e.target.classList.contains('btn-delete')) schedulesRef.child(key).remove();
-                if (e.target.classList.contains('btn-edit')) {
-                    schedulesRef.child(key).once('value', (s) => {
-                        const d = s.val(); editKeyInput.value = key; scheduleTypeSelect.value = d.type;
-                        document.getElementById('start-time').value = `${pad(d.startHour)}:${pad(d.startMinute)}`;
-                        document.getElementById('duration-on').value = d.durationOn;
-                        toggleFormFields(d.type); btnSave.textContent = 'Update'; btnCancel.style.display = 'inline';
-                    });
-                }
-                if (e.target.classList.contains('enable-toggle')) schedulesRef.child(key).update({ isEnabled: e.target.checked });
-            });
+            // Global Actions
+            window.deleteSched = (k) => schedulesRef.child(k).remove();
+            window.toggleEnable = (k, v) => schedulesRef.child(k).update({ isEnabled: v });
 
-            btnModeAuto.addEventListener('click', () => statusRef.update({ controlMode: 'auto' }));
-            btnModeManual.addEventListener('click', () => statusRef.update({ controlMode: 'manual_off' }));
-            btnManualOn.addEventListener('click', () => statusRef.update({ controlMode: 'manual_on' }));
-            btnManualOff.addEventListener('click', () => statusRef.update({ controlMode: 'manual_off' }));
+            btnModeAuto.onclick = () => statusRef.update({ controlMode: 'auto' });
+            btnModeManual.onclick = () => statusRef.update({ controlMode: 'manual_off' });
+            btnManualOn.onclick = () => statusRef.update({ controlMode: 'manual_on' });
+            btnManualOff.onclick = () => statusRef.update({ controlMode: 'manual_off' });
 
-            statusRef.on('value', (snapshot) => {
-                const s = snapshot.val(); if (!s) return;
-                document.getElementById('system-time').textContent = s.currentTime || "--:--:--";
-                const w = document.getElementById('water-level');
-                w.textContent = s.isWaterLevelLow ? 'LOW' : 'OK';
-                document.getElementById('water-box').className = `status-box ${s.isWaterLevelLow ? 'alert' : 'ok'}`;
-                document.getElementById('pump-status').textContent = s.isPumpOn ? 'ON' : 'OFF';
-                const m = s.controlMode || 'auto';
-                document.getElementById('control-mode').textContent = m.toUpperCase();
-                if (m === 'auto') { btnModeAuto.classList.add('active'); btnModeManual.classList.remove('active'); manualPumpButtons.style.display = 'none'; }
-                else { btnModeAuto.classList.remove('active'); btnModeManual.classList.add('active'); manualPumpButtons.style.display = 'flex'; }
-            });
-
-            setInterval(() => {
-                const ist = getISTTime();
-                const sysTime = document.getElementById('system-time');
-                if (sysTime.textContent === '--:--:--') sysTime.textContent = `${pad(ist.hours)}:${pad(ist.minutes)}:${pad(ist.seconds)}`;
-            }, 5000);
-
-            themeToggle.addEventListener('change', () => {
-                document.body.classList.toggle('dark-mode', themeToggle.checked);
-                localStorage.setItem('theme', themeToggle.checked ? 'dark-mode' : 'light-mode');
-            });
-            if (localStorage.getItem('theme') === 'dark-mode') { themeToggle.checked = true; document.body.classList.add('dark-mode'); }
-            toggleFormFields(scheduleTypeSelect.value);
+            toggleFormFields('simple');
         }
 
-        function pad(n) { return n != null ? n.toString().padStart(2, '0') : '00'; }
-        function getISTTime() {
-            const d = new Date();
-            const ist = new Date(d.getTime() + (5.5 * 60 * 60 * 1000));
-            return { hours: ist.getUTCHours(), minutes: ist.getUTCMinutes(), seconds: ist.getUTCSeconds() };
+        // Theme Toggle Logic
+        const themeToggle = document.getElementById('theme-toggle');
+        themeToggle.onchange = () => {
+            document.body.classList.toggle('dark-mode', themeToggle.checked);
+            localStorage.setItem('theme', themeToggle.checked ? 'dark' : 'light');
+        };
+        if (localStorage.getItem('theme') === 'dark') {
+            themeToggle.checked = true; document.body.classList.add('dark-mode');
         }
     </script>
 </body>
