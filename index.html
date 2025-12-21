@@ -3,115 +3,125 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Hydro Dashboard</title>
+    <title>Hydro Control Pro</title>
     <style>
         :root {
-            --bg-color: #121212; --card-color: #1e1e1e; --text-color: #e0e0e0;
-            --border-color: #333333; --status-bg: #1a2635; --primary-color: #0d6efd;
-            --accent-color: #28a745; --danger-color: #dc3545; --input-bg: #2a2a2a;
-            --warn-color: #ffc107;
+            /* Improved Dark Palette */
+            --bg-color: #0f172a;       /* Deep Slate Blue */
+            --card-color: #1e293b;     /* Slate Blue Card */
+            --text-color: #f8fafc;     /* Off-White Text */
+            --border-color: #334155;   /* Soft Border */
+            --status-bg: #111827;      /* Darker Status Background */
+            --primary-color: #38bdf8;  /* Sky Blue Accents */
+            --accent-color: #4ade80;   /* Vibrant Green */
+            --danger-color: #f87171;   /* Soft Red */
+            --input-bg: #0f172a;       /* Deep Input Wells */
+            --warn-color: #fbbf24;     /* Amber */
         }
+
         .light-mode {
-            --bg-color: #f4f7f6; --card-color: #ffffff; --text-color: #333333;
-            --border-color: #eeeeee; --status-bg: #eef7ff; --primary-color: #007bff;
+            --bg-color: #f1f5f9;
+            --card-color: #ffffff;
+            --text-color: #1e293b;
+            --border-color: #e2e8f0;
+            --status-bg: #f8fafc;
+            --primary-color: #0284c7;
             --input-bg: #ffffff;
         }
 
-        /* --- Mobile Optimization --- */
         body { 
-            font-family: -apple-system, BlinkMacSystemFont, sans-serif; 
+            font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; 
             background: var(--bg-color); color: var(--text-color); 
-            margin: 0; padding: 10px; /* Reduced padding for mobile edges */
-            transition: 0.3s; 
+            margin: 0; padding: 12px; transition: 0.3s; 
             -webkit-tap-highlight-color: transparent;
         }
 
         .container { 
             max-width: 600px; margin: 0 auto; background: var(--card-color); 
-            padding: 15px; border-radius: 16px; /* Rounder corners for modern feel */
-            box-shadow: 0 4px 20px rgba(0,0,0,0.5); 
+            padding: 20px; border-radius: 20px; 
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3); 
             border: 1px solid var(--border-color); 
         }
 
-        h1 { font-size: 1.5rem; margin: 0; }
-        h2 { font-size: 1.2rem; margin-top: 25px; color: var(--primary-color); }
+        h1 { font-size: 1.6rem; margin: 0; font-weight: 800; letter-spacing: -0.025em; }
+        h2 { font-size: 1.1rem; margin-top: 25px; color: var(--primary-color); text-transform: uppercase; letter-spacing: 0.05em; }
 
-        /* --- Status Grid: 2 columns on mobile --- */
+        /* --- Status Display --- */
         .status-grid { 
-            display: grid; 
-            grid-template-columns: repeat(2, 1fr); 
-            gap: 10px; margin: 15px 0; 
+            display: grid; grid-template-columns: repeat(2, 1fr); 
+            gap: 12px; margin: 20px 0; 
         }
         .status-box { 
-            background: var(--status-bg); padding: 12px; 
-            border-radius: 10px; border: 1px solid var(--border-color); 
+            background: var(--status-bg); padding: 14px; 
+            border-radius: 12px; border: 1px solid var(--border-color); 
             display: flex; flex-direction: column; align-items: center;
         }
-        .status-box strong { font-size: 0.65rem; text-transform: uppercase; margin-bottom: 4px; opacity: 0.7; }
-        .status-box span { font-weight: bold; font-size: 1rem; color: var(--primary-color); }
+        .status-box strong { font-size: 0.6rem; text-transform: uppercase; margin-bottom: 6px; opacity: 0.6; letter-spacing: 0.05em; }
+        .status-box span { font-weight: 700; font-size: 1.1rem; color: var(--text-color); }
 
-        /* --- Larger Touch Targets --- */
-        .btn-group { display: flex; gap: 8px; margin-top: 10px; }
+        /* --- System Health Badge --- */
+        #last-seen-badge { font-size: 0.7rem; font-weight: 600; padding: 4px 10px; border-radius: 20px; margin-top: 8px; }
+        .online { background: rgba(74, 222, 128, 0.15); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.3); }
+        .offline { background: rgba(248, 113, 113, 0.15); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.3); }
+
+        /* --- Mobile Friendly Controls --- */
+        .btn-group { display: flex; gap: 10px; margin-top: 12px; }
         button { 
-            padding: 14px 10px; /* Taller buttons for thumbs */
-            border: none; border-radius: 10px; 
-            cursor: pointer; font-weight: bold; font-size: 0.9rem;
-            flex: 1; transition: transform 0.1s active;
+            padding: 16px 12px; border: none; border-radius: 12px; 
+            cursor: pointer; font-weight: 700; font-size: 0.95rem;
+            flex: 1; transition: all 0.2s;
         }
-        button:active { transform: scale(0.98); }
+        button:active { transform: scale(0.96); }
         
-        .btn-primary { background: var(--primary-color); color: white; }
-        .btn-manual { background: var(--warn-color); color: #333; }
-        .btn-danger { background: var(--danger-color); color: white; }
-        .btn-edit { background: var(--warn-color); color: #333; font-size: 0.75rem; padding: 8px; }
-        button.active { box-shadow: 0 0 12px var(--primary-color); border: 2px solid white; }
+        .btn-primary { background: var(--primary-color); color: #0f172a; }
+        .btn-manual { background: var(--warn-color); color: #0f172a; }
+        .btn-danger { background: var(--danger-color); color: #ffffff; }
+        .btn-edit { background: rgba(251, 191, 36, 0.1); color: var(--warn-color); font-size: 0.75rem; border: 1px solid var(--warn-color); padding: 8px; }
+        button.active { box-shadow: 0 0 20px rgba(56, 189, 248, 0.4); border: 2px solid white; }
 
-        /* --- Form Styling --- */
-        #schedule-form { background: var(--status-bg); padding: 15px; border-radius: 12px; margin-top: 15px; }
-        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-        .form-group { display: flex; flex-direction: column; }
-        label { font-size: 0.8rem; font-weight: bold; margin-left: 2px; }
+        /* --- Forms --- */
+        #schedule-form { background: var(--status-bg); padding: 18px; border-radius: 16px; margin-top: 15px; border: 1px solid var(--border-color); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px; }
+        label { font-size: 0.75rem; font-weight: 600; margin-left: 4px; opacity: 0.8; }
         input, select { 
-            padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); 
-            margin-top: 4px; background: var(--input-bg); color: var(--text-color); 
-            font-size: 1rem; /* Prevents iOS auto-zoom on focus */
+            padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); 
+            margin-top: 6px; background: var(--input-bg); color: var(--text-color); 
+            font-size: 1rem;
         }
 
-        /* --- Schedule List Styling --- */
+        /* --- Schedule Items --- */
         #schedule-list { list-style: none; padding: 0; margin-top: 15px; }
         .schedule-item { 
-            display: flex; flex-direction: column; /* Stack info on mobile */
-            background: var(--card-color); padding: 12px; 
-            border: 1px solid var(--border-color); border-radius: 12px; 
-            margin-bottom: 10px; position: relative;
+            display: flex; flex-direction: column; background: var(--status-bg); 
+            padding: 16px; border: 1px solid var(--border-color); 
+            border-radius: 16px; margin-bottom: 12px; 
         }
-        .schedule-item.is-active { border: 2px solid var(--accent-color); background: rgba(40, 167, 69, 0.1); }
+        .schedule-item.is-active { border: 2px solid var(--accent-color); background: rgba(74, 222, 128, 0.05); box-shadow: 0 0 15px rgba(74, 222, 128, 0.1); }
         
-        .item-top { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 8px; }
-        .item-content { margin-bottom: 10px; }
-        .item-actions { display: flex; gap: 8px; width: 100%; justify-content: flex-end; }
+        .item-top { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 12px; }
+        .item-actions { display: flex; gap: 10px; width: 100%; justify-content: flex-end; border-top: 1px solid var(--border-color); padding-top: 12px; }
 
         /* Toggle Switch */
-        .toggle-switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+        .toggle-switch { position: relative; display: inline-block; width: 48px; height: 26px; }
         .toggle-switch input { display: none; }
-        .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #555; transition: .4s; border-radius: 24px; }
-        .toggle-slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #475569; transition: .4s; border-radius: 26px; }
+        .toggle-slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
         input:checked + .toggle-slider { background-color: var(--accent-color); }
-        input:checked + .toggle-slider:before { transform: translateX(20px); }
+        input:checked + .toggle-slider:before { transform: translateX(22px); }
     </style>
 </head>
 <body class="dark-mode">
 <div class="container">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
         <h1>Hydro Control</h1>
-        <button id="theme-btn" onclick="toggleTheme()" style="background:none; font-size:1.5rem; padding:0; flex:none; width:40px;">🌙</button>
+        <button id="theme-btn" onclick="toggleTheme()" style="background:none; font-size:1.6rem; padding:0; flex:none;">🌙</button>
     </div>
 
     <div class="status-grid">
         <div class="status-box"><strong>Time</strong> <span id="sys-time">--:--</span></div>
         <div class="status-box"><strong>Water</strong> <span id="wat-lvl">--</span></div>
         <div class="status-box"><strong>Pump</strong> <span id="pmp-st">--</span></div>
-        <div class="status-box"><strong>Status</strong> <div id="last-seen-badge" class="offline" style="font-size: 0.7rem; padding: 2px 6px;">Offline</div></div>
+        <div class="status-box"><strong>System</strong> <div id="last-seen-badge" class="offline">Offline</div></div>
     </div>
 
     <div class="btn-group">
@@ -119,25 +129,25 @@
         <button id="mode-manual" class="btn-manual">MANUAL</button>
     </div>
 
-    <div id="manual-controls" style="display:none; margin-top:12px; border-top: 1px solid var(--border-color); padding-top:12px;">
+    <div id="manual-controls" style="display:none; margin-top:15px; border-top: 1px solid var(--border-color); padding-top:15px;">
         <div class="btn-group">
-            <button id="pmp-on" style="background:var(--accent-color); color:white;">ON</button>
-            <button id="pmp-off" style="background:#6c757d; color:white;">OFF</button>
+            <button id="pmp-on" style="background:var(--accent-color); color:#0f172a;">PUMP ON</button>
+            <button id="pmp-off" style="background:#475569; color:white;">PUMP OFF</button>
         </div>
     </div>
 
-    <h2 id="form-title">Add Schedule</h2>
+    <h2 id="form-title">New Schedule</h2>
     <form id="schedule-form">
         <input type="hidden" id="edit-id">
-        <div class="form-group"><label>Type</label><select id="sched-type"><option value="simple">Simple (Daily)</option><option value="cycle">Cycle (Timed)</option><option value="24/7">24/7 (Always)</option></select></div>
+        <div class="form-group"><label>Schedule Type</label><select id="sched-type"><option value="simple">Simple (Daily)</option><option value="cycle">Cycle (Timed)</option><option value="24/7">24/7 (Always)</option></select></div>
         <div class="form-grid">
             <div class="form-group" id="group-start"><label>Start</label><input type="time" id="start-time"></div>
             <div class="form-group" id="group-end"><label>End</label><input type="time" id="end-time"></div>
             <div class="form-group"><label>ON (min)</label><input type="number" id="dur-on" value="5"></div>
             <div class="form-group" id="group-off"><label>OFF (min)</label><input type="number" id="dur-off" value="15"></div>
         </div>
-        <div class="btn-group" style="margin-top:12px;">
-            <button type="submit" id="save-btn" class="btn-primary" style="flex:2;">Save</button>
+        <div class="btn-group" style="margin-top:15px;">
+            <button type="submit" id="save-btn" class="btn-primary" style="flex:2;">SAVE</button>
             <button type="button" id="cancel-edit" class="btn-danger" style="flex:1; display:none;" onclick="resetForm()">X</button>
         </div>
     </form>
@@ -151,6 +161,7 @@
 <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
 
 <script>
+    // --- FIREBASE CONFIGURATION ---
     const firebaseConfig = {
         apiKey: "AIzaSyA0EoESPyVGehQPQKTACzcJEpI-pvgmKb0",
         authDomain: "hydro-manager.firebaseapp.com",
@@ -181,6 +192,7 @@
         typeSelect.onchange = updateFields;
         updateFields();
 
+        // Save/Update Handler
         document.getElementById('schedule-form').onsubmit = (e) => {
             e.preventDefault();
             const editId = document.getElementById('edit-id').value;
@@ -206,6 +218,7 @@
             else schedulesRef.push(data).then(() => resetForm());
         };
 
+        // Heartbeat & Status
         statusRef.on('value', (snap) => {
             const s = snap.val(); if(!s) return;
             lastHeartbeat = Date.now();
@@ -218,6 +231,7 @@
             document.getElementById('mode-manual').classList.toggle('active', mode.startsWith('manual'));
         });
 
+        // List Rendering
         schedulesRef.on('value', (snap) => {
             const list = document.getElementById('schedule-list');
             list.innerHTML = '';
@@ -236,7 +250,7 @@
                     const s = item.startHour * 60 + item.startMinute;
                     if (curMin >= s && curMin < s + item.durationOn) isActive = true;
                 } else if (item.type === 'cycle') {
-                    timeInfo = `<b>${pad(item.startHour)}:${pad(item.startMinute)}</b>-<b>${pad(item.endHour)}:${pad(item.endMinute)}</b> (${item.durationOn}m ON)`;
+                    timeInfo = `<b>${pad(item.startHour)}:${pad(item.startMinute)}</b> to <b>${pad(item.endHour)}:${pad(item.endMinute)}</b> (${item.durationOn}m ON)`;
                     const s = item.startHour * 60 + item.startMinute;
                     const e = item.endHour * 60 + item.endMinute;
                     if (curMin >= s && curMin < e) {
@@ -254,19 +268,30 @@
                             <input type="checkbox" ${item.isEnabled ? 'checked' : ''} onchange="toggleSched('${id}', this.checked)">
                             <span class="toggle-slider"></span>
                         </label>
-                        <span style="font-size:0.65rem; text-transform:uppercase; font-weight:bold; color:${isActive && item.isEnabled ? 'var(--accent-color)' : 'var(--primary-color)'}">
-                            ${item.type} ${isActive && item.isEnabled ? '• ACTIVE' : ''}
+                        <span style="font-size:0.65rem; text-transform:uppercase; font-weight:700; color:${isActive && item.isEnabled ? 'var(--accent-color)' : 'var(--primary-color)'}">
+                            ${item.type} ${isActive && item.isEnabled ? '• RUNNING NOW' : ''}
                         </span>
                     </div>
-                    <div class="item-content" style="font-size:0.85rem;">${timeInfo}</div>
+                    <div style="font-size:0.9rem; margin-bottom:12px; line-height:1.4;">${timeInfo}</div>
                     <div class="item-actions">
                         <button class="btn-edit" onclick="startEdit('${id}')">EDIT</button>
-                        <button class="btn-danger" style="font-size:0.75rem; padding:8px;" onclick="deleteSched('${id}')">DEL</button>
+                        <button class="btn-danger" style="font-size:0.75rem; padding:8px 12px;" onclick="deleteSched('${id}')">DEL</button>
                     </div>
                 `;
                 list.appendChild(li);
             });
         });
+
+        // Online/Offline Monitor
+        setInterval(() => {
+            const badge = document.getElementById('last-seen-badge');
+            const diff = (Date.now() - lastHeartbeat) / 1000;
+            if (diff < 60) { // Shows offline after 1 minute of no contact
+                badge.innerText = "Online"; badge.className = "online";
+            } else {
+                badge.innerText = "Offline (" + Math.floor(diff) + "s)"; badge.className = "offline";
+            }
+        }, 2000);
 
         window.startEdit = (id) => {
             schedulesRef.child(id).once('value', (snap) => {
@@ -281,8 +306,8 @@
                 }
                 if (item.type === '24/7') document.getElementById('dur-off').value = item.durationOff;
                 updateFields();
-                document.getElementById('form-title').innerText = "Editing...";
-                document.getElementById('save-btn').innerText = "Update";
+                document.getElementById('form-title').innerText = "Edit Mode";
+                document.getElementById('save-btn').innerText = "UPDATE";
                 document.getElementById('cancel-edit').style.display = "inline-block";
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             });
@@ -291,18 +316,11 @@
         window.resetForm = () => {
             document.getElementById('schedule-form').reset();
             document.getElementById('edit-id').value = "";
-            document.getElementById('form-title').innerText = "Add Schedule";
-            document.getElementById('save-btn').innerText = "Save";
+            document.getElementById('form-title').innerText = "New Schedule";
+            document.getElementById('save-btn').innerText = "SAVE";
             document.getElementById('cancel-edit').style.display = "none";
             updateFields();
         };
-
-        setInterval(() => {
-            const badge = document.getElementById('last-seen-badge');
-            const diff = (Date.now() - lastHeartbeat) / 1000;
-            if (diff < 60) { badge.innerText = "Online"; badge.className = "online"; }
-            else { badge.innerText = "Offline"; badge.className = "offline"; }
-        }, 2000);
 
         window.deleteSched = (id) => { if(confirm("Delete?")) schedulesRef.child(id).remove(); };
         window.toggleSched = (id, s) => schedulesRef.child(id).update({isEnabled: s});
@@ -324,4 +342,3 @@
 </script>
 </body>
 </html>
-
